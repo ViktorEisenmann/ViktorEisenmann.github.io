@@ -5,6 +5,7 @@
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   if (!copy || reduced.matches || !window.requestAnimationFrame) return;
   const words = [];
+  const main = copy.closest('main');
   let pending = new Set();
   let frame = 0;
   function revealWord(word, delay = 0) {
@@ -14,13 +15,17 @@
   }
   function revealVisible() {
     frame = 0;
-    const cutoff = window.innerHeight * 0.95;
+    const viewport = window.innerHeight;
+    const headerBottom = document.querySelector('.site-header')?.getBoundingClientRect().bottom || 0;
+    const lineHeight = parseFloat(getComputedStyle(copy).lineHeight) || 32;
+    const cutoff = Math.max(viewport * 0.5, headerBottom + lineHeight);
+    const atEnd = window.scrollY + viewport >= document.documentElement.scrollHeight - 2;
     const visible = [];
     // Read all positions before changing styles. Include anything scrolled past.
     for (const word of pending) {
-      if (word.getBoundingClientRect().top < cutoff) visible.push(word);
+      if (atEnd || word.getBoundingClientRect().top < cutoff) visible.push(word);
     }
-    visible.forEach((word, index) => revealWord(word, Math.min(index * 24, 216)));
+    visible.forEach((word, index) => revealWord(word, Math.min(index * 24, 168)));
     if (!pending.size) stopWatching();
   }
   function schedule() {
@@ -33,6 +38,7 @@
   }
   function revealAll() {
     copy.classList.remove('reveal-ready');
+    if (main) main.classList.remove('reveal-runway');
     pending.clear();
     stopWatching();
     if (frame) cancelAnimationFrame(frame);
@@ -57,10 +63,11 @@
     }
     pending = new Set(words);
     copy.classList.add('reveal-ready');
+    if (main) main.classList.add('reveal-runway');
     // Keyboard navigation must never land on invisible linked text.
     copy.addEventListener('focusin', event => {
       const link = event.target.closest('a.impact-link');
-      if (link) link.querySelectorAll('.reveal-word').forEach(word => revealWord(word));
+      if (link && link.matches(':focus-visible')) link.querySelectorAll('.reveal-word').forEach(word => revealWord(word));
     });
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule, { passive: true });
