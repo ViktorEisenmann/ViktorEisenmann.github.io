@@ -20,10 +20,23 @@
     const lineHeight = parseFloat(getComputedStyle(copy).lineHeight) || 32;
     const cutoff = Math.max(viewport * 0.5, headerBottom + lineHeight);
     const atEnd = window.scrollY + viewport >= document.documentElement.scrollHeight - 2;
+    // Preview roughly the next two or three lines, fading smoothly to zero.
+    const fadeRange = Math.min(viewport * 0.35, Math.max(viewport * 0.22, lineHeight * 3));
     const visible = [];
-    // Read all positions before changing styles. Include anything scrolled past.
+    const previews = [];
+    // Read positions before writing styles; ignore animation transforms.
     for (const word of pending) {
-      if (atEnd || word.getBoundingClientRect().top < cutoff) visible.push(word);
+      const top = word.getBoundingClientRect().top;
+      if (atEnd || top < cutoff) {
+        visible.push(word);
+      } else {
+        const t = Math.max(0, Math.min(1, (top - cutoff) / fadeRange));
+        const opacity = 1 - t * t * (3 - 2 * t);
+        previews.push([word, opacity]);
+      }
+    }
+    for (const [word, opacity] of previews) {
+      word.style.setProperty('--preview-opacity', opacity.toFixed(3));
     }
     visible.forEach((word, index) => revealWord(word, Math.min(index * 24, 168)));
     if (!pending.size) stopWatching();
